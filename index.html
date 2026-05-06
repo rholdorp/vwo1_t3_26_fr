@@ -269,6 +269,59 @@ const PHRASES_DATA = [
   {q:"Wat betekent: 'Qui est ton prof de français?'",a:"Wie is je leraar Frans?",secId:"phrases"},
 ];
 
+// Adjective position data
+const POSITIE_DATA = [
+  {q:"Staat 'beau/belle' vóór of ná het zelfstandig naamwoord?",a:"vóór/voor",secId:"positie"},
+  {q:"Staat 'noir/noire' (zwart) vóór of ná?",a:"ná/na",secId:"positie"},
+  {q:"Staat 'grand/grande' vóór of ná?",a:"vóór/voor",secId:"positie"},
+  {q:"Staat 'timide' vóór of ná?",a:"ná/na",secId:"positie"},
+  {q:"Staat 'petit/petite' vóór of ná?",a:"vóór/voor",secId:"positie"},
+  {q:"Staat 'nouveau/nouvelle' vóór of ná?",a:"vóór/voor",secId:"positie"},
+  {q:"Staat 'vieux/vieille' vóór of ná?",a:"vóór/voor",secId:"positie"},
+  {q:"Staat 'enthousiaste' vóór of ná?",a:"ná/na",secId:"positie"},
+  {q:"Staat 'jeune' vóór of ná?",a:"vóór/voor",secId:"positie"},
+  {q:"Staat 'charmant' vóór of ná?",a:"ná/na",secId:"positie"},
+  {q:"Staat 'bleu/bleue' (blauw) vóór of ná?",a:"ná/na",secId:"positie"},
+  {q:"Staat 'sociable' vóór of ná?",a:"ná/na",secId:"positie"},
+  {q:"Vertaal: 'een mooi meisje'",a:"une belle fille",secId:"positie"},
+  {q:"Vertaal: 'een nieuw boek'",a:"un nouveau livre",secId:"positie"},
+  {q:"Vertaal: 'de oude dame'",a:"la vieille dame",secId:"positie"},
+  {q:"Vertaal: 'het kleine meisje'",a:"la petite fille",secId:"positie"},
+  {q:"Vertaal: 'een jonge leraar'",a:"un jeune professeur",secId:"positie"},
+  {q:"Vertaal: 'een verlegen meisje'",a:"une fille timide",secId:"positie"},
+  {q:"Vertaal: 'een zwarte tas'",a:"un sac noir",secId:"positie"},
+  {q:"Vertaal: 'een aardig meisje'",a:"une fille sympa",secId:"positie"},
+  {q:"Vertaal: 'een charmante jongen'",a:"un garçon charmant",secId:"positie"},
+  {q:"Vertaal: 'een mooie jongen'",a:"un beau garçon",secId:"positie"},
+  {q:"Vertaal: 'een nieuwe leerling (v)'",a:"une nouvelle élève",secId:"positie"},
+  {q:"Vertaal: 'een grote leraar'",a:"un grand professeur",secId:"positie"},
+  {q:"Vertaal: 'een enthousiast meisje'",a:"une fille enthousiaste",secId:"positie"},
+];
+
+// Être vs avoir for descriptions
+const ETRE_AVOIR_DESC = [
+  {q:"Vul in (est/a):\nIl ___ blond.",a:"est",secId:"zijn_hebben"},
+  {q:"Vul in (est/a):\nElle ___ les yeux bleus.",a:"a",secId:"zijn_hebben"},
+  {q:"Vul in (a/est):\nMon frère ___ les cheveux bruns.",a:"a",secId:"zijn_hebben"},
+  {q:"Vul in (est/a):\nIl ___ grand.",a:"est",secId:"zijn_hebben"},
+  {q:"Vul in (est/a):\nElle ___ timide.",a:"est",secId:"zijn_hebben"},
+  {q:"Vul in (a/est):\nMa soeur ___ les cheveux blonds.",a:"a",secId:"zijn_hebben"},
+  {q:"Vul in (ont/sont):\nIls ___ les yeux marron.",a:"ont",secId:"zijn_hebben"},
+  {q:"Vul in (est/a):\nElle ___ belle.",a:"est",secId:"zijn_hebben"},
+  {q:"Vul in (a/est):\nIl ___ les cheveux noirs.",a:"a",secId:"zijn_hebben"},
+  {q:"Vul in (ont/sont):\nElles ___ les yeux verts.",a:"ont",secId:"zijn_hebben"},
+  {q:"Vul in (a/est):\nElle ___ les cheveux roux.",a:"a",secId:"zijn_hebben"},
+  {q:"Vul in (est/a):\nIl ___ sympa et enthousiaste.",a:"est",secId:"zijn_hebben"},
+  {q:"Vertaal:\n'Mijn broer heeft blond haar.'",a:"Mon frère a les cheveux blonds",secId:"zijn_hebben"},
+  {q:"Vertaal:\n'Ze heeft groene ogen.'",a:"Elle a les yeux verts",secId:"zijn_hebben"},
+  {q:"Vertaal:\n'Hij is groot en charmant.'",a:"Il est grand et charmant",secId:"zijn_hebben"},
+  {q:"Vertaal:\n'Ze is klein en verlegen.'",a:"Elle est petite et timide",secId:"zijn_hebben"},
+  {q:"Vertaal:\n'Mijn zus heeft zwart haar.'",a:"Ma soeur a les cheveux noirs",secId:"zijn_hebben"},
+  {q:"Vertaal:\n'Hij heeft blauwe ogen.'",a:"Il a les yeux bleus",secId:"zijn_hebben"},
+  {q:"Vertaal:\n'Ze is enthousiast.'",a:"Elle est enthousiaste",secId:"zijn_hebben"},
+  {q:"Vertaal:\n'Hij heeft roodbruin haar.'",a:"Il a les cheveux roux",secId:"zijn_hebben"},
+];
+
 const SECTIONS = [
   {id:"bijvoeglijk",title:"Bijvoeglijke naamwoorden",icon:"✏️",desc:"Vormen mannelijk / vrouwelijk / meervoud"},
   {id:"kleuren",title:"Kleuren",icon:"🎨",desc:"Kleuren en woordgeslacht"},
@@ -276,6 +329,8 @@ const SECTIONS = [
   {id:"vocabulaire",title:"Vocabulaire Ch. 5",icon:"📖",desc:"Woordjes, maanden en zinnen"},
   {id:"phrases",title:"Phrases clés",icon:"💬",desc:"Gesprekszinnen Chapitre 5"},
   {id:"toets",title:"Toets Oefenen",icon:"📝",desc:"Mix van alle stof"},
+  {id:"positie",title:"Positie bijvoeglijk naamwoord",icon:"↔️",desc:"Vóór of ná het zelfstandig naamwoord?"},
+  {id:"zijn_hebben",title:"Zijn of hebben?",icon:"🔀",desc:"être vs. avoir bij beschrijvingen"},
 ];
 const ONEINDIG = {id:"oneindig",title:"Oneindig oefenen",icon:"♾️",desc:"Alle stof · fouten komen terug"};
 
@@ -342,6 +397,12 @@ function genToetsQs(){
   ];
   return qs.sort(()=>Math.random()-0.5).slice(0,15);
 }
+function genPositieQs(n=12){
+  return [...POSITIE_DATA].sort(()=>Math.random()-0.5).slice(0,n);
+}
+function genEtreAvoirDescQs(n=12){
+  return [...ETRE_AVOIR_DESC].sort(()=>Math.random()-0.5).slice(0,n);
+}
 function generateAllQs(n=20){
   const pool=[
     ...genAdjMtoVQs(5),
@@ -396,6 +457,21 @@ const THEORY = {
     {type:"check",question:"Wat betekent: 'J'ai fêté mon anniversaire.'",answer:"Ik heb mijn verjaardag gevierd.",hint:"fêter = vieren"},
     {type:"check",question:"Hoe zeg je: 'Hoe ziet je broer eruit?'",answer:"Ton frère est comment?",hint:"comment = hoe"},
   ],
+  positie: [
+    {type:"explain",title:"Bijvoeglijk naamwoord: vóór of ná?",text:"In het Frans staat het bijvoeglijk naamwoord **bijna altijd NÁ** het zelfstandig naamwoord — het tegenovergestelde van het Nederlands!\n\n→ un sac **noir** (een zwarte tas)\n→ une fille **timide** (een verlegen meisje)\n→ un prof **sympa** (een aardige leraar)\n→ des chaussures **blanches** (witte schoenen)\n\nDit geldt voor: kleuren, karaktereigenschappen, nationaliteiten..."},
+    {type:"explain",title:"Uitzonderingen: deze gaan VÓÓR",text:"Een kleine groep gaat **WEL vóór** het zelfstandig naamwoord:\n\n**beau / belle** → un **beau** garçon\n**nouveau / nouvelle** → une **nouvelle** élève\n**vieux / vieille** → un **vieux** monsieur\n**grand / grande** → un **grand** professeur\n**petit / petite** → la **petite** fille\n**jeune** → un **jeune** homme\n\nEzelsbrug: denk aan **B**eau **N**ouveau **V**ieux + **G**rand **P**etit **J**eune"},
+    {type:"check",question:"Staat 'noir' vóór of ná het zelfstandig naamwoord?",answer:"ná/na",hint:"Kleuren gaan altijd ná"},
+    {type:"check",question:"Vertaal: 'een mooi meisje'",answer:"une belle fille",hint:"belle gaat vóór: une belle fille"},
+    {type:"check",question:"Vertaal: 'een verlegen meisje'",answer:"une fille timide",hint:"timide gaat ná: une fille timide"},
+    {type:"check",question:"Vertaal: 'een nieuw boek'",answer:"un nouveau livre",hint:"nouveau gaat vóór: un nouveau livre"},
+  ],
+  zijn_hebben: [
+    {type:"explain",title:"Zijn of hebben bij beschrijvingen?",text:"Bij beschrijvingen gebruik je **être** of **avoir**, afhankelijk van wat je beschrijft:\n\n**ÊTRE + bijvoeglijk naamwoord** → voor eigenschappen en uiterlijk:\n→ Il **est** grand. (Hij is groot.)\n→ Elle **est** timide. (Ze is verlegen.)\n→ Il **est** blond. (Hij is blond.)\n\n**AVOIR + les cheveux/les yeux + kleur** → voor haar en ogen:\n→ Il **a** les cheveux bruns. (Hij heeft bruin haar.)\n→ Elle **a** les yeux bleus. (Ze heeft blauwe ogen.)"},
+    {type:"explain",title:"Het verschil in de praktijk",text:"Vergelijk:\n\n→ Il **est** blond. = Hij is blond. (être + eigenschap)\n→ Il **a** les cheveux blonds. = Hij heeft blond haar. (avoir + les cheveux)\n\nBeide zijn correct, maar let op de constructie:\n• **être** → direct + bijvoeglijk naamwoord\n• **avoir** → avoir + les cheveux/les yeux + kleur meervoud\n\n**Kleur staat altijd in meervoud bij les cheveux / les yeux:**\n→ les cheveux **bruns** · les yeux **bleus**\n→ Uitzondering: **marron** en **roux** zijn onveranderlijk\n→ les yeux **marron** · les cheveux **roux**"},
+    {type:"check",question:"Vul in:\nIl ___ les cheveux bruns.",answer:"a",hint:"avoir voor haar en ogen"},
+    {type:"check",question:"Vul in:\nElle ___ timide.",answer:"est",hint:"être voor eigenschappen"},
+    {type:"check",question:"Vertaal:\n'Hij heeft blauwe ogen.'",answer:"Il a les yeux bleus",hint:"avoir + les yeux + kleur meervoud"},
+  ],
 };
 
 // ===== MAIN APP =====
@@ -433,6 +509,10 @@ function App(){
         qs=genPhrasesQs(12);break;
       case"toets":
         qs=genToetsQs();break;
+      case"positie":
+        qs=genPositieQs(14);break;
+      case"zijn_hebben":
+        qs=genEtreAvoirDescQs(14);break;
       case"oneindig":
         qs=generateAllQs(20);break;
       default:qs=[];
