@@ -277,6 +277,7 @@ const SECTIONS = [
   {id:"phrases",title:"Phrases clés",icon:"💬",desc:"Gesprekszinnen Chapitre 5"},
   {id:"toets",title:"Toets Oefenen",icon:"📝",desc:"Mix van alle stof"},
 ];
+const ONEINDIG = {id:"oneindig",title:"Oneindig oefenen",icon:"♾️",desc:"Alle stof · fouten komen terug"};
 
 // ===== NORMALIZE & CHECK =====
 function normalize(s){
@@ -340,6 +341,19 @@ function genToetsQs(){
     ...genPhrasesQs(3),
   ];
   return qs.sort(()=>Math.random()-0.5).slice(0,15);
+}
+function generateAllQs(n=20){
+  const pool=[
+    ...genAdjMtoVQs(5),
+    ...genAdjSentenceQs(6),
+    ...genKleurenNLtoFRQs(4),
+    ...genKleurenFRtoNLQs(3),
+    ...genKleurenSentenceQs(4),
+    ...genBeschrijfQs(5),
+    ...genVocQs(10),
+    ...genPhrasesQs(5),
+  ];
+  return pool.sort(()=>Math.random()-0.5).slice(0,n);
 }
 
 // ===== THEORY =====
@@ -419,6 +433,8 @@ function App(){
         qs=genPhrasesQs(12);break;
       case"toets":
         qs=genToetsQs();break;
+      case"oneindig":
+        qs=generateAllQs(20);break;
       default:qs=[];
     }
     setActiveSec(secId);setQuestions(qs);setQIdx(0);setScore({correct:0,total:0});setAnswered(null);setWrongAnswers([]);setMode("practice");
@@ -429,13 +445,28 @@ function App(){
     const q=questions[qIdx];
     const ok=checkAnswer(input,q.a);
     setAnswered({ok,correct:q.a});
-    if(!ok)setWrongAnswers(w=>[...w,{q:q.q,chosen:input,correct:q.a}]);
+    if(!ok){
+      setWrongAnswers(w=>[...w,{q:q.q,chosen:input,correct:q.a}]);
+      if(activeSec==="oneindig"){
+        setQuestions(prev=>{
+          const next=[...prev];
+          next.splice(Math.min(qIdx+3,next.length),0,{...q});
+          return next;
+        });
+      }
+    }
     progress.recordAnswer(q.secId||activeSec,ok);
     setScore(s=>({correct:s.correct+(ok?1:0),total:s.total+1}));
     forceUpdate(n=>n+1);
   };
 
   const nextQ=()=>{
+    if(activeSec==="oneindig"){
+      if(questions.length-(qIdx+1)<=6) setQuestions(prev=>[...prev,...generateAllQs(15)]);
+      setQIdx(qIdx+1);
+      setAnswered(null);
+      return;
+    }
     if(qIdx+1<questions.length){setQIdx(qIdx+1);setAnswered(null)}
     else{progress.saveLastQuiz(activeSec,score.correct,score.total);setMode("results")}
   };
@@ -476,6 +507,15 @@ function App(){
               hasTh&&React.createElement("button",{style:{flex:1,padding:"10px",borderRadius:"10px",border:"none",background:COL+"20",color:COL,fontSize:"13px",fontWeight:700},onClick:()=>startTheory(sec.id)},st.theoryDone?"📖 Herlezen":"📖 Theorie"),
               React.createElement("button",{style:{flex:1,padding:"10px",borderRadius:"10px",border:"none",background:"rgba(255,255,255,0.08)",color:"#fff",fontSize:"13px",fontWeight:700},onClick:()=>startPractice(sec.id)},sec.id==="toets"?"📝 Toets starten":"✏️ Oefenen")))
         }),
+        React.createElement("div",{style:{background:"linear-gradient(135deg,"+COL+"18,"+COL+"08)",borderRadius:"16px",padding:"16px",border:"1px solid "+COL+"30",marginBottom:"10px"}},
+          React.createElement("div",{style:{display:"flex",alignItems:"center",gap:"8px",marginBottom:"10px"}},
+            React.createElement("span",{style:{fontSize:"22px"}},"♾️"),
+            React.createElement("div",null,
+              React.createElement("div",{style:{fontSize:"14px",fontWeight:700,color:"#fff"}},ONEINDIG.title),
+              React.createElement("div",{style:{fontSize:"11px",color:"#888"}},ONEINDIG.desc))),
+          React.createElement("button",{
+            style:{width:"100%",padding:"12px",borderRadius:"10px",border:"none",background:COL,color:"#fff",fontSize:"14px",fontWeight:800},
+            onClick:()=>startPractice("oneindig")},"▶ Start")),
         React.createElement("div",{style:{marginTop:"16px",textAlign:"right"}},
           React.createElement("button",{style:{padding:"10px 16px",borderRadius:"10px",border:"none",background:"rgba(255,255,255,0.03)",color:"#555",fontSize:"12px",fontWeight:600},onClick:()=>{if(confirm("Reset alle voortgang?")){progress.reset();forceUpdate(n=>n+1)}}},"🔄 Reset voortgang"))
       ));
@@ -521,19 +561,26 @@ function App(){
   // ===== PRACTICE =====
   if(mode==="practice"){
     const q=questions[qIdx];
-    const sec=activeSec?SECTIONS.find(s=>s.id===activeSec):null;
+    const isOneindig=activeSec==="oneindig";
+    const sec=activeSec?([...SECTIONS,ONEINDIG].find(s=>s.id===activeSec)):null;
+    const streak=score.total>0?score.correct:0;
     return React.createElement("div",{style:{minHeight:"100vh"}},
       React.createElement("div",{style:{background:"rgba(0,0,0,0.3)",backdropFilter:"blur(12px)",borderBottom:"1px solid "+bdr,padding:"14px 20px",display:"flex",justifyContent:"space-between",alignItems:"center",position:"sticky",top:0,zIndex:50}},
         React.createElement("button",{style:{background:"none",border:"none",color:"#666",fontSize:"16px"},onClick:()=>setMode("home")},"✕"),
         React.createElement("div",{style:{fontSize:"14px",fontWeight:700,color:COL}},sec?sec.icon+" "+sec.title:"\u{1F1EB}\u{1F1F7} Frans"),
-        React.createElement("div",{style:{fontSize:"12px",color:"#666"}},(qIdx+1)+"/"+questions.length)),
+        isOneindig
+          ?React.createElement("div",{style:{display:"flex",gap:"10px"}},
+              React.createElement("span",{style:{fontSize:"13px",color:"#6bcb77",fontWeight:700}},"✓ "+score.correct),
+              React.createElement("span",{style:{fontSize:"13px",color:"#ff6b6b",fontWeight:700}},"✕ "+(score.total-score.correct)))
+          :React.createElement("div",{style:{fontSize:"12px",color:"#666"}},(qIdx+1)+"/"+questions.length)),
       React.createElement("div",{style:{maxWidth:"640px",margin:"0 auto",padding:"20px 14px 60px"}},
-        pBar(((qIdx+1)/questions.length)*100,COL,"4px"),
-        React.createElement("div",{style:{display:"flex",justifyContent:"center",gap:"16px",marginTop:"12px",marginBottom:"16px"}},
+        !isOneindig&&pBar(((qIdx+1)/questions.length)*100,COL,"4px"),
+        !isOneindig&&React.createElement("div",{style:{display:"flex",justifyContent:"center",gap:"16px",marginTop:"12px",marginBottom:"16px"}},
           React.createElement("span",{style:{fontSize:"13px",color:"#6bcb77"}},"✓ "+score.correct),
           React.createElement("span",{style:{fontSize:"13px",color:"#ff6b6b"}},"✕ "+(score.total-score.correct))),
+        isOneindig&&React.createElement("div",{style:{textAlign:"center",padding:"12px 0 16px",fontSize:"13px",color:"#666"}},"Vraag "+(qIdx+1)+" · fouten komen terug"),
         React.createElement("div",{key:qIdx,className:"fade-in"},
-          React.createElement(TypeQuestion,{q,answered,onAnswer:handleAnswer,onNext:nextQ,isLast:qIdx+1>=questions.length,col:COL}))));
+          React.createElement(TypeQuestion,{q,answered,onAnswer:handleAnswer,onNext:nextQ,isLast:!isOneindig&&(qIdx+1>=questions.length),col:COL}))));
   }
 
   // ===== RESULTS =====
