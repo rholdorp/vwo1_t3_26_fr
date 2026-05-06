@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Frans Trainer – Chapitre 5</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🇫🇷</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:linear-gradient(160deg,#0a0e1a,#111830 50%,#0c1020);font-family:'Nunito',sans-serif;color:#ddd;min-height:100vh}
+button{font-family:inherit;cursor:pointer}
+button:active{transform:scale(0.97)}
+.fade-in{animation:fadeIn 0.3s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+input[type=text]{font-family:inherit;font-size:18px;padding:14px 16px;border-radius:12px;border:2px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.06);color:#fff;width:100%;outline:none;transition:border-color 0.2s}
+input[type=text]:focus{border-color:#9B59B680}
+input[type=text].correct{border-color:#6bcb77;background:rgba(107,203,119,0.1)}
+input[type=text].wrong{border-color:#ff6b6b;background:rgba(255,107,107,0.1)}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+</head>
+<body><div id="root"></div>
+<script>
+// ===== TRAINER PROGRESS (standalone, localStorage) =====
+class TrainerProgress {
+  constructor(id, name, opts={}) {
+    this.key = "trainer_" + id;
+    this.displayName = name;
+    this.subject = opts.subject || name;
+    this.color = opts.color || "#4d96ff";
+    this.icon = opts.icon || "📚";
+    this._load();
+  }
+  _load() {
+    try { const r = localStorage.getItem(this.key); this.data = r ? JSON.parse(r) : this._default(); }
+    catch { this.data = this._default(); }
+  }
+  _default() {
+    return { meta: { displayName: this.displayName, subject: this.subject, color: this.color, icon: this.icon }, sections: {}, lastUpdated: null };
+  }
+  _save() {
+    this.data.lastUpdated = new Date().toISOString();
+    this.data.meta = { displayName: this.displayName, subject: this.subject, color: this.color, icon: this.icon };
+    try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch {}
+    if (typeof this._onUpdate === "function") this._onUpdate();
+  }
+  onUpdate(fn) { this._onUpdate = fn; }
+  getSection(id) { return this.data.sections[id] || { correct: 0, total: 0, theoryDone: false, bestStreak: 0 }; }
+  updateSection(id, u) { this.data.sections[id] = { ...this.getSection(id), ...u }; this._save(); }
+  markTheoryDone(id) { this.updateSection(id, { theoryDone: true }); }
+  recordAnswer(id, ok) {
+    const s = this.getSection(id);
+    s.total++;
+    if (ok) { s.correct++; s.currentStreak = (s.currentStreak||0)+1; s.bestStreak = Math.max(s.bestStreak||0, s.currentStreak); }
+    else s.currentStreak = 0;
+    this.data.sections[id] = s;
+    this._save();
+  }
+  saveLastQuiz(id, correct, total) {
+    const s = this.getSection(id);
+    s.lastQuizCorrect = correct; s.lastQuizTotal = total;
+    s.lastQuizPct = total > 0 ? Math.round(correct/total*100) : 0;
+    this.data.sections[id] = s;
+    this._save();
+  }
+  isMastered(id) {
+    const s = this.getSection(id);
+    if ((s.lastQuizPct||0) >= 70) return true;
+    return (s.total||0) >= 5 && s.total > 0 && Math.round((s.correct||0)/s.total*100) >= 70;
+  }
+  getOverallStats(total) {
+    let mastered = 0, totalCorrect = 0, totalAnswered = 0;
+    Object.keys(this.data.sections).forEach(id => {
+      const s = this.data.sections[id];
+      if (this.isMastered(id)) mastered++;
+      totalCorrect += s.correct||0;
+      totalAnswered += s.total||0;
+    });
+    return {
+      mastered, total: total||0,
+      accuracy: totalAnswered > 0 ? Math.round(totalCorrect/totalAnswered*100) : 0,
+      masteryPct: total > 0 ? Math.round(mastered/total*100) : 0
+    };
+  }
+  reset() { this.data = this._default(); this._save(); }
+}
+
+// ===== UI HELPERS =====
+window.TrainerUI = {
+  tag(color, text) {
+    return React.createElement("span", {
+      style: { display:"inline-block", padding:"2px 8px", borderRadius:"6px", fontSize:"10px", fontWeight:700, background:color+"20", color }
+    }, text);
+  },
+  pBar(pct, color, height) {
+    return React.createElement("div", {
+      style: { height:height||"6px", borderRadius:"3px", background:"rgba(255,255,255,0.06)", overflow:"hidden" }
+    }, React.createElement("div", {
+      style: { height:"100%", width:Math.min(Math.round(pct),100)+"%", background:color, borderRadius:"3px", transition:"width 0.5s" }
+    }));
+  }
+};
+</script>
+<script type="text/babel">
+const {useState, useEffect, useRef} = React;
+
+const progress = new TrainerProgress("fr_ch5", "Frans Chapitre 5", {
+  subject: "Frans", color: "#9B59B6", icon: "🇫🇷"
+});
+
+const COL = "#9B59B6";
+const bdr = "rgba(255,255,255,0.06)", cBg = "rgba(255,255,255,0.04)";
+
+// ===== DATA =====
+
+// Adjective pairs [masculine, feminine, NL meaning]
+const ADJ_DATA = [
+  ["grand","grande","groot"],
+  ["petit","petite","klein"],
+  ["blond","blonde","blond"],
+  ["intelligent","intelligente","intelligent"],
+  ["fort","forte","sterk"],
+  ["charmant","charmante","charmant"],
+  ["amusant","amusante","grappig"],
+  ["intéressant","intéressante","interessant"],
+  ["timide","timide","verlegen"],
+  ["jeune","jeune","jong"],
+  ["sociable","sociable","sociaal"],
+  ["enthousiaste","enthousiaste","enthousiast"],
+  ["courtois","courtoise","hoffelijk"],
+  ["beau","belle","mooi"],
+  ["nouveau","nouvelle","nieuw"],
+  ["vieux","vieille","oud"],
+];
+
+// Sentence completion questions for adjective agreement
+const ADJ_SENTENCES = [
+  {q:"Mon frère est blond. Ma soeur est _____.",a:"blonde",secId:"bijvoeglijk"},
+  {q:"Il est petit. Elle est _____.",a:"petite",secId:"bijvoeglijk"},
+  {q:"Il est jeune. Elle est _____.",a:"jeune",secId:"bijvoeglijk"},
+  {q:"Mon frère est intelligent. Ma soeur est _____.",a:"intelligente",secId:"bijvoeglijk"},
+  {q:"Mon copain est charmant. Ma copine est _____.",a:"charmante",secId:"bijvoeglijk"},
+  {q:"Il est amusant. Elle est _____.",a:"amusante",secId:"bijvoeglijk"},
+  {q:"Le garçon est grand. La fille est _____.",a:"grande",secId:"bijvoeglijk"},
+  {q:"Il est fort. Elle est _____.",a:"forte",secId:"bijvoeglijk"},
+  {q:"Il est beau. Elle est _____.",a:"belle",secId:"bijvoeglijk"},
+  {q:"C'est un nouveau livre. C'est une _____ élève.",a:"nouvelle",secId:"bijvoeglijk"},
+  {q:"C'est un vieux monsieur. C'est une _____ dame.",a:"vieille",secId:"bijvoeglijk"},
+  {q:"Mon voisin est courtois. Ma voisine est _____.",a:"courtoise",secId:"bijvoeglijk"},
+  {q:"Mon sac est grand. Mes sacs sont _____.",a:"grands",secId:"bijvoeglijk"},
+  {q:"La fille est grande. Les filles sont _____.",a:"grandes",secId:"bijvoeglijk"},
+  {q:"Le jean est beau. Les jeans sont _____.",a:"beaux",secId:"bijvoeglijk"},
+  {q:"Elle est nouvelle dans la classe. Elles sont _____ dans la classe.",a:"nouvelles",secId:"bijvoeglijk"},
+  {q:"Ma copine est timide. Mes copines sont _____.",a:"timides",secId:"bijvoeglijk"},
+  {q:"Mon copain est sociable. Mes copines sont _____.",a:"sociables",secId:"bijvoeglijk"},
+];
+
+// Color data [FR masc, FR fem, NL meaning]
+const KLEUREN_DATA = [
+  ["bleu","bleue","blauw"],
+  ["noir","noire","zwart"],
+  ["blanc","blanche","wit"],
+  ["rouge","rouge","rood"],
+  ["brun","brune","donkerbruin / bruin"],
+  ["gris","grise","grijs"],
+  ["vert","verte","groen"],
+  ["jaune","jaune","geel"],
+  ["marron","marron","kastanjebruin"],
+  ["roux","rousse","roodbruin (haar)"],
+];
+
+// Color in sentence questions
+const KLEUR_SENTENCES = [
+  {q:"Ma trousse est _____ (blauw, vr.).",a:"bleue",secId:"kleuren"},
+  {q:"Son jean est _____ (blauw, mann.).",a:"bleu",secId:"kleuren"},
+  {q:"Sa chemise est _____ (wit, vr.).",a:"blanche",secId:"kleuren"},
+  {q:"Mon sac est _____ (zwart, mann.).",a:"noir",secId:"kleuren"},
+  {q:"Sa voiture est _____ (rood, vr.).",a:"rouge",secId:"kleuren"},
+  {q:"Ses yeux sont _____ (groen, mv.).",a:"verts",secId:"kleuren"},
+  {q:"Ses cheveux sont _____ (bruin, mv.).",a:"bruns",secId:"kleuren"},
+  {q:"Ses chaussures sont _____ (grijs, vr. mv.).",a:"grises",secId:"kleuren"},
+  {q:"Leurs tee-shirts sont _____ (geel, mv.).",a:"jaunes",secId:"kleuren"},
+  {q:"La porte est _____ (wit, vr.).",a:"blanche",secId:"kleuren"},
+  {q:"Ses yeux sont _____ (kastanjebruin — let op!).",a:"marron",secId:"kleuren"},
+  {q:"Elle a les cheveux _____ (roodbruin — let op).",a:"roux",secId:"kleuren"},
+];
+
+// Describing people questions
+const BESCHRIJF_DATA = [
+  {q:"Il a les cheveux _____ (bruin).",a:"bruns",secId:"beschrijven"},
+  {q:"Elle a les cheveux _____ (blond).",a:"blonds",secId:"beschrijven"},
+  {q:"Il a les yeux _____ (blauw).",a:"bleus",secId:"beschrijven"},
+  {q:"Ma soeur a les cheveux _____ (zwart).",a:"noirs",secId:"beschrijven"},
+  {q:"Il a les yeux _____ (groen).",a:"verts",secId:"beschrijven"},
+  {q:"Elle a les cheveux _____ (roodbruin).",a:"roux",secId:"beschrijven"},
+  {q:"Il a les yeux _____ (kastanjebruin – marron).",a:"marron",secId:"beschrijven"},
+  {q:"Mon père a les cheveux _____ (grijs).",a:"gris",secId:"beschrijven"},
+  {q:"Hoe zeg je: 'Mijn broer heeft bruine ogen'?",a:"Mon frère a les yeux marron",secId:"beschrijven"},
+  {q:"Hoe zeg je: 'Ze heeft blond haar'?",a:"Elle a les cheveux blonds",secId:"beschrijven"},
+  {q:"Hoe zeg je: 'Hij is groot en blond'?",a:"Il est grand et blond",secId:"beschrijven"},
+  {q:"Hoe zeg je: 'Hoe ziet je broer eruit?'",a:"Ton frère est comment?",secId:"beschrijven"},
+  {q:"Wat betekent: 'Comment sont ses cheveux?'",a:"Hoe is zijn haar?",secId:"beschrijven"},
+  {q:"Mijn broer heeft blauwe ogen. In het Frans:",a:"Mon frère a les yeux bleus",secId:"beschrijven"},
+  {q:"Ze heeft zwart haar. In het Frans:",a:"Elle a les cheveux noirs",secId:"beschrijven"},
+];
+
+// Vocabulary Chapitre 5 [FR, NL]
+const VOC_CH5 = [
+  ["le frère","de broer"],
+  ["la mère","de moeder"],
+  ["le grand-père","de grootvader"],
+  ["les jumeaux","de tweeling"],
+  ["riche","rijk"],
+  ["préféré(e)","lievelings-"],
+  ["enthousiaste","enthousiast"],
+  ["terrible","vreselijk"],
+  ["pas mal","niet slecht"],
+  ["sociable","sociaal"],
+  ["courtois(e)","hoffelijk, beleefd"],
+  ["timide","verlegen"],
+  ["sévère","streng"],
+  ["sympa","aardig"],
+  ["le weekend","het weekend"],
+  ["hier","gisteren"],
+  ["la semaine","de week"],
+  ["le soir","de avond"],
+  ["parfois","soms"],
+  ["avant","eerder, daarvoor"],
+  ["par contre","daarentegen"],
+  ["jouer","spelen"],
+  ["l'équipe (v)","het team"],
+  ["l'anniversaire (m)","de verjaardag"],
+  ["le repas","de maaltijd"],
+  ["les cheveux (m)","het haar"],
+  ["les yeux (m)","de ogen"],
+  ["le caractère","het karakter"],
+  ["janvier","januari"],
+  ["février","februari"],
+  ["mars","maart"],
+  ["avril","april"],
+  ["mai","mei"],
+  ["juin","juni"],
+  ["juillet","juli"],
+  ["août","augustus"],
+  ["septembre","september"],
+  ["octobre","oktober"],
+  ["novembre","november"],
+  ["décembre","december"],
+];
+
+// Phrases clés questions
+const PHRASES_DATA = [
+  {q:"Hoe zeg je: 'Wie is je leraar Frans?'",a:"Qui est ton prof de français?",secId:"phrases"},
+  {q:"Hoe zeg je: 'Dat is meneer Duval.'",a:"C'est Monsieur Duval.",secId:"phrases"},
+  {q:"Hoe zeg je: 'Is hij streng?'",a:"Il est sévère?",secId:"phrases"},
+  {q:"Hoe zeg je: 'Nee, hij is aardig.'",a:"Non, il est sympa.",secId:"phrases"},
+  {q:"Wat betekent: 'Tu as passé un bon weekend?'",a:"Heb je een leuk weekend gehad?",secId:"phrases"},
+  {q:"Hoe zeg je: 'Heb je een leuk weekend gehad?'",a:"Tu as passé un bon weekend?",secId:"phrases"},
+  {q:"Wat betekent: 'J'ai fêté mon anniversaire.'",a:"Ik heb mijn verjaardag gevierd.",secId:"phrases"},
+  {q:"Hoe zeg je: 'We hebben een film gekeken.'",a:"On a regardé un film.",secId:"phrases"},
+  {q:"Wat betekent: 'Mon frère a les cheveux bruns.'",a:"Mijn broer heeft bruin haar.",secId:"phrases"},
+  {q:"Wat betekent: 'Il a les yeux bleus.'",a:"Hij heeft blauwe ogen.",secId:"phrases"},
+  {q:"Hoe zeg je: 'Hoe ziet je broer eruit?'",a:"Ton frère est comment?",secId:"phrases"},
+  {q:"Wat betekent: 'Comment sont ses cheveux?'",a:"Hoe is zijn haar?",secId:"phrases"},
+  {q:"Hoe zeg je: 'Ik heb mijn verjaardag gevierd.'",a:"J'ai fêté mon anniversaire.",secId:"phrases"},
+  {q:"Wat betekent: 'On a regardé un film.'",a:"We hebben een film gekeken.",secId:"phrases"},
+  {q:"Wat betekent: 'Qui est ton prof de français?'",a:"Wie is je leraar Frans?",secId:"phrases"},
+];
+
+const SECTIONS = [
+  {id:"bijvoeglijk",title:"Bijvoeglijke naamwoorden",icon:"✏️",desc:"Vormen mannelijk / vrouwelijk / meervoud"},
+  {id:"kleuren",title:"Kleuren",icon:"🎨",desc:"Kleuren en woordgeslacht"},
+  {id:"beschrijven",title:"Personen beschrijven",icon:"👤",desc:"Haar, ogen en karakter"},
+  {id:"vocabulaire",title:"Vocabulaire Ch. 5",icon:"📖",desc:"Woordjes, maanden en zinnen"},
+  {id:"phrases",title:"Phrases clés",icon:"💬",desc:"Gesprekszinnen Chapitre 5"},
+  {id:"toets",title:"Toets Oefenen",icon:"📝",desc:"Mix van alle stof"},
+];
+
+// ===== NORMALIZE & CHECK =====
+function normalize(s){
+  return s.toLowerCase().trim()
+    .replace(/[''\u0060]/g,"'")
+    .replace(/\s+/g," ")
+    .replace(/[.!?,;:]+$/,"");
+}
+function checkAnswer(input, correctStr){
+  const inp = normalize(input);
+  if(!inp) return false;
+  const alts = correctStr.split("/").map(a=>normalize(a.trim()));
+  if(alts.some(a=>a===inp)) return true;
+  if(alts.some(a=>{
+    const base = normalize(a.replace(/\s*\([^)]*\)/g,"").replace(/-$/,""));
+    return base && base === inp;
+  })) return true;
+  return false;
+}
+
+// ===== QUESTION GENERATORS =====
+function genAdjMtoVQs(n=8){
+  return [...ADJ_DATA].sort(()=>Math.random()-0.5).slice(0,n)
+    .map(([m,v,nl])=>({q:"Geef de vrouwelijke vorm ("+nl+"):\n"+m, a:v, secId:"bijvoeglijk"}));
+}
+function genAdjSentenceQs(n=10){
+  return [...ADJ_SENTENCES].sort(()=>Math.random()-0.5).slice(0,n);
+}
+function genKleurenNLtoFRQs(n=6){
+  return [...KLEUREN_DATA].sort(()=>Math.random()-0.5).slice(0,n)
+    .map(([m,v,nl])=>({q:"Vertaal (mannelijk enkelvoud):\n"+nl, a:m, secId:"kleuren"}));
+}
+function genKleurenFRtoNLQs(n=5){
+  return [...KLEUREN_DATA].sort(()=>Math.random()-0.5).slice(0,n)
+    .map(([m,v,nl])=>({q:"Wat betekent:\n"+m, a:nl, secId:"kleuren"}));
+}
+function genKleurenSentenceQs(n=6){
+  return [...KLEUR_SENTENCES].sort(()=>Math.random()-0.5).slice(0,n);
+}
+function genBeschrijfQs(n=10){
+  return [...BESCHRIJF_DATA].sort(()=>Math.random()-0.5).slice(0,n);
+}
+function genVocQs(n=14){
+  return [...VOC_CH5].sort(()=>Math.random()-0.5).slice(0,n)
+    .map(([fr,nl])=>{
+      if(Math.random()>0.5) return {q:"Wat betekent:\n"+fr, a:nl, secId:"vocabulaire"};
+      else return {q:"Vertaal naar het Frans:\n"+nl, a:fr, secId:"vocabulaire"};
+    });
+}
+function genPhrasesQs(n=12){
+  return [...PHRASES_DATA].sort(()=>Math.random()-0.5).slice(0,n);
+}
+function genToetsQs(){
+  const qs = [
+    ...genAdjSentenceQs(3),
+    ...genAdjMtoVQs(2),
+    ...genKleurenNLtoFRQs(2),
+    ...genKleurenSentenceQs(2),
+    ...genBeschrijfQs(3),
+    ...genVocQs(3),
+    ...genPhrasesQs(3),
+  ];
+  return qs.sort(()=>Math.random()-0.5).slice(0,15);
+}
+
+// ===== THEORY =====
+const THEORY = {
+  bijvoeglijk: [
+    {type:"explain",title:"Bijvoeglijk naamwoord – De basisregel",text:"In het Frans past het bijvoeglijk naamwoord zich aan aan het **geslacht** en **aantal** van het zelfstandig naamwoord:\n\n**Mannelijk enkelvoud**: basisvorm (grand)\n**Vrouwelijk enkelvoud**: + -e (grande)\n**Mannelijk meervoud**: + -s (grands)\n**Vrouwelijk meervoud**: + -es (grandes)\n\nVoorbeelden:\n→ Mon frère est grand. / Ma soeur est grande.\n→ Ils sont grands. / Elles sont grandes."},
+    {type:"explain",title:"Eindigt al op -e? Geen verandering!",text:"Als het bijvoeglijk naamwoord al eindigt op **-e**, verandert de vrouwelijke vorm **niet**:\n\n**timide** → une fille timide (= verlegen)\n**jeune** → une jeune fille (= jong)\n**sociable** → elle est sociable (= sociaal)\n**enthousiaste** → elle est enthousiaste\n\nMeervoud wél gewoon + -s:\n→ des élèves timide**s** / des jeunes filles → jeune**s**"},
+    {type:"explain",title:"Onregelmatige vormen: beau, nouveau, vieux",text:"Drie veel voorkomende bijvoeglijk naamwoorden zijn onregelmatig:\n\nbeau → **belle**   (mv: **beaux** / **belles**)\nnouveau → **nouvelle**   (mv: **nouveaux** / **nouvelles**)\nvieux → **vieille**   (mv: **vieux** / **vieilles**)\n\nVoorbeelden:\n→ Il est beau. Elle est belle.\n→ C'est un nouveau livre. C'est une nouvelle élève.\n→ C'est un vieux monsieur. C'est une vieille dame.\n→ Les jeans sont beaux."},
+    {type:"check",question:"Wat is de vrouwelijke vorm van 'grand'?",answer:"grande",hint:"Voeg -e toe aan de basisvorm"},
+    {type:"check",question:"Wat is de vrouwelijke vorm van 'jeune'?",answer:"jeune",hint:"Eindigt al op -e → geen verandering"},
+    {type:"check",question:"Mon frère est beau. Ma soeur est _____.",answer:"belle",hint:"Onregelmatig: beau → belle"},
+    {type:"check",question:"Le jean est beau. Les jeans sont _____.",answer:"beaux",hint:"Onregelmatig meervoud mannelijk: beau → beaux"},
+  ],
+  kleuren: [
+    {type:"explain",title:"Kleuren in het Frans",text:"Kleuren zijn bijvoeglijk naamwoorden en passen zich aan:\n\nNL | Mannelijk | Vrouwelijk\nblauw | **bleu** | **bleue**\nzwart | **noir** | **noire**\nwit | **blanc** | **blanche**\nrood | **rouge** | rouge (geen verandering)\nbruin | **brun** | **brune**\ngrijs | **gris** | **grise**\ngroen | **vert** | **verte**\ngeel | **jaune** | jaune (geen verandering)\nkastanjebruin | **marron** | marron (geen verandering)\nroodbruin (haar) | **roux** | **rousse**"},
+    {type:"explain",title:"Onveranderlijke kleuren + kleuren bij haar/ogen",text:"**rouge, jaune en marron** veranderen nooit van vorm:\n→ Ma trousse est rouge. / Mes sacs sont rouge**s**.\n→ Ses yeux sont marron. (nooit 'marrons'!)\n\n**Haar en ogen** staan altijd in het **meervoud** (les cheveux, les yeux zijn mv):\n→ Il a les cheveux **bruns**. (brun + s)\n→ Elle a les yeux **bleus**. (bleu + s)\n→ Elle a les cheveux **roux**. (roux = mv, onveranderlijk)\n→ Il a les yeux **marron**. (marron = onveranderlijk)\n\n**blanc** is onregelmatig vrouwelijk: blanc → **blanche**"},
+    {type:"check",question:"Geef de vrouwelijke vorm van 'blanc'.",answer:"blanche",hint:"Onregelmatig: blanc → blanche"},
+    {type:"check",question:"Ses yeux sont _____ (kastanjebruin).",answer:"marron",hint:"marron verandert nooit van vorm"},
+    {type:"check",question:"Il a les cheveux _____ (grijs, meervoud).",answer:"gris",hint:"gris blijft gris in mannelijk meervoud"},
+  ],
+  beschrijven: [
+    {type:"explain",title:"Haar en ogen beschrijven",text:"Om iemands haar of ogen te beschrijven gebruik je **avoir**:\n\n→ Il/Elle **a les cheveux** + kleur (meervoud!)\n→ Il/Elle **a les yeux** + kleur (meervoud!)\n\nVoorbeelden:\n→ Il a les cheveux **bruns**. = Hij heeft bruin haar.\n→ Elle a les cheveux **blonds**. = Ze heeft blond haar.\n→ Il a les cheveux **noirs**. = Hij heeft zwart haar.\n→ Elle a les cheveux **roux**. = Ze heeft roodbruin haar.\n→ Il a les yeux **bleus**. = Hij heeft blauwe ogen.\n→ Elle a les yeux **verts**. = Ze heeft groene ogen.\n→ Il a les yeux **marron**. = Hij heeft bruine ogen. (marron = onveranderlijk!)"},
+    {type:"explain",title:"Uiterlijk en karakter beschrijven",text:"**Hoe ziet hij/zij eruit?**\n→ Ton frère est comment? = Hoe ziet je broer eruit?\n→ Comment est ta soeur? = Hoe is je zus?\n\n**Eigenschappen**: être + bijvoeglijk naamwoord\n→ Il est grand et blond. = Hij is groot en blond.\n→ Elle est petite et timide. = Ze is klein en verlegen.\n→ Il est sympa et enthousiaste. = Hij is aardig en enthousiast.\n\n**Let op**: 'les cheveux' en 'les yeux' zijn altijd **meervoud** → kleur ook altijd meervoud erbij!"},
+    {type:"check",question:"'Il a les yeux _____ (groen)'",answer:"verts",hint:"vert + s = verts (meervoud mannelijk)"},
+    {type:"check",question:"'Elle a les cheveux _____ (bruin, meervoud)'",answer:"bruns",hint:"brun + s = bruns (les cheveux is mannelijk meervoud)"},
+  ],
+  vocabulaire: [
+    {type:"explain",title:"Woordjes Chapitre 5 — Personen & karakter",text:"**Familie**:\nle frère (broer) · la mère (moeder) · le grand-père (grootvader) · les jumeaux (tweeling)\n\n**Karakter**:\ntimide (verlegen) · sociable (sociaal) · courtois(e) (beleefd)\nenthousiaste (enthousiast) · sympa (aardig) · sévère (streng)\nriche (rijk) · terrible (vreselijk) · pas mal (niet slecht)"},
+    {type:"explain",title:"Woordjes Chapitre 5 — Tijd & activiteiten",text:"**Tijd**:\nle weekend · hier (gisteren) · la semaine (week)\nle soir (avond) · parfois (soms) · avant (eerder)\npar contre (daarentegen)\n\n**Activiteiten & dingen**:\njouer (spelen) · l'équipe v (het team) · l'anniversaire m (verjaardag)\nle repas (maaltijd) · les cheveux m (haar) · les yeux m (ogen)\nle caractère (karakter)"},
+    {type:"explain",title:"De twaalf maanden",text:"De maanden in het Frans (altijd met **kleine letter**):\n\njanvier, février, mars, avril, mai, juin\njuillet, août, septembre, octobre, novembre, décembre\n\n→ Mon anniversaire est en **mars**.\n→ Nous sommes en **décembre**.\n\nLet op: **août** = augustus — schrijfwijze met accent!"},
+    {type:"check",question:"Wat betekent 'parfois'?",answer:"soms",hint:"Niet altijd, niet nooit..."},
+    {type:"check",question:"Hoe schrijf je 'augustus' in het Frans?",answer:"août",hint:"Let op het accent circonflexe!"},
+    {type:"check",question:"Wat betekent 'par contre'?",answer:"daarentegen",hint:"Tegenovergestelde uitdrukking"},
+  ],
+  phrases: [
+    {type:"explain",title:"Gesprekszinnen — Leraar & school",text:"**Over je leraar**:\n→ Qui est ton prof de français? = Wie is je leraar Frans?\n→ C'est Monsieur Duval. = Dat is meneer Duval.\n→ Il est sévère? = Is hij streng?\n→ Non, il est sympa. = Nee, hij is aardig.\n\n**Over vakken**:\n→ Quelle est ta matière préférée? = Wat is je lievelingsvak?\n→ Ma matière préférée, c'est le français. = Mijn lievelingsvak is Frans."},
+    {type:"explain",title:"Gesprekszinnen — Over het weekend",text:"**Passé composé** (voltooid verleden tijd) — je moet deze zinnen herkennen:\n\n→ Tu as passé un bon weekend? = Heb je een leuk weekend gehad?\n→ Oui, j'ai fêté mon anniversaire. = Ja, ik heb mijn verjaardag gevierd.\n→ On a regardé un film. = We hebben een film gekeken.\n\nHet patroon: **j'ai / on a + werkwoord+é**\n→ j'ai regardé = ik heb gekeken\n→ j'ai fêté = ik heb gevierd"},
+    {type:"explain",title:"Gesprekszinnen — Personen beschrijven",text:"**Iemand beschrijven**:\n→ Ton frère est comment? = Hoe ziet je broer eruit?\n→ Comment sont ses cheveux? = Hoe is zijn haar?\n→ Il a les cheveux bruns. = Hij heeft bruin haar.\n→ Il a les yeux bleus. = Hij heeft blauwe ogen.\n→ Il est grand et blond. = Hij is groot en blond.\n→ Elle est petite et timide. = Ze is klein en verlegen."},
+    {type:"check",question:"Hoe zeg je: 'Heb je een leuk weekend gehad?'",answer:"Tu as passé un bon weekend?",hint:"Let op: passé composé van passer"},
+    {type:"check",question:"Wat betekent: 'J'ai fêté mon anniversaire.'",answer:"Ik heb mijn verjaardag gevierd.",hint:"fêter = vieren"},
+    {type:"check",question:"Hoe zeg je: 'Hoe ziet je broer eruit?'",answer:"Ton frère est comment?",hint:"comment = hoe"},
+  ],
+};
+
+// ===== MAIN APP =====
+function App(){
+  const[version,setVersion]=useState(0);
+  useEffect(()=>{progress.onUpdate(()=>setVersion(v=>v+1));},[]);
+  const[mode,setMode]=useState("home");
+  const[activeSec,setActiveSec]=useState(null);
+  const[step,setStep]=useState(0);
+  const[questions,setQuestions]=useState([]);
+  const[qIdx,setQIdx]=useState(0);
+  const[score,setScore]=useState({correct:0,total:0});
+  const[answered,setAnswered]=useState(null);
+  const[wrongAnswers,setWrongAnswers]=useState([]);
+  const[,forceUpdate]=useState(0);
+
+  const {tag, pBar} = window.TrainerUI;
+  const getSt=(id)=>{const s=progress.getSection(id);return{...s,mastered:progress.isMastered(id),pct:s.total>0?Math.round(s.correct/s.total*100):0}};
+  const overall=progress.getOverallStats(SECTIONS.length);
+
+  const startTheory=(secId)=>{setActiveSec(secId);setStep(0);setMode("theory")};
+
+  const startPractice=(secId)=>{
+    let qs;
+    switch(secId){
+      case"bijvoeglijk":
+        qs=[...genAdjMtoVQs(6),...genAdjSentenceQs(8)].sort(()=>Math.random()-0.5).slice(0,12);break;
+      case"kleuren":
+        qs=[...genKleurenNLtoFRQs(5),...genKleurenFRtoNLQs(4),...genKleurenSentenceQs(5)].sort(()=>Math.random()-0.5).slice(0,12);break;
+      case"beschrijven":
+        qs=genBeschrijfQs(12);break;
+      case"vocabulaire":
+        qs=genVocQs(14);break;
+      case"phrases":
+        qs=genPhrasesQs(12);break;
+      case"toets":
+        qs=genToetsQs();break;
+      default:qs=[];
+    }
+    setActiveSec(secId);setQuestions(qs);setQIdx(0);setScore({correct:0,total:0});setAnswered(null);setWrongAnswers([]);setMode("practice");
+  };
+
+  const handleAnswer=(input)=>{
+    if(answered!==null)return;
+    const q=questions[qIdx];
+    const ok=checkAnswer(input,q.a);
+    setAnswered({ok,correct:q.a});
+    if(!ok)setWrongAnswers(w=>[...w,{q:q.q,chosen:input,correct:q.a}]);
+    progress.recordAnswer(q.secId||activeSec,ok);
+    setScore(s=>({correct:s.correct+(ok?1:0),total:s.total+1}));
+    forceUpdate(n=>n+1);
+  };
+
+  const nextQ=()=>{
+    if(qIdx+1<questions.length){setQIdx(qIdx+1);setAnswered(null)}
+    else{progress.saveLastQuiz(activeSec,score.correct,score.total);setMode("results")}
+  };
+
+  // ===== HOME =====
+  if(mode==="home"){
+    return React.createElement("div",{style:{minHeight:"100vh"}},
+      React.createElement("div",{style:{background:"rgba(0,0,0,0.3)",backdropFilter:"blur(12px)",borderBottom:"1px solid "+bdr,padding:"14px 20px",display:"flex",justifyContent:"space-between",alignItems:"center",position:"sticky",top:0,zIndex:50}},
+        React.createElement("div",{style:{fontSize:"17px",fontWeight:900,color:COL}},"\u{1F1EB}\u{1F1F7} Frans"),
+        React.createElement("div",{style:{fontSize:"12px",color:"#666"}},"Chapitre 5")),
+      React.createElement("div",{style:{maxWidth:"640px",margin:"0 auto",padding:"16px 14px 60px"}},
+        React.createElement("div",{style:{background:cBg,borderRadius:"16px",padding:"18px",border:"1px solid "+bdr,marginBottom:"16px",textAlign:"center"}},
+          React.createElement("div",{style:{fontSize:"15px",fontWeight:800,marginBottom:"8px"}},"Voortgang Frans Ch. 5"),
+          React.createElement("div",{style:{display:"flex",justifyContent:"space-around",marginBottom:"12px"}},
+            React.createElement("div",null,
+              React.createElement("div",{style:{fontSize:"24px",fontWeight:900,color:COL}},overall.masteryPct+"%"),
+              React.createElement("div",{style:{fontSize:"10px",color:"#777"}},"beheerst")),
+            React.createElement("div",null,
+              React.createElement("div",{style:{fontSize:"24px",fontWeight:900,color:"#fff"}},overall.mastered+"/"+SECTIONS.length),
+              React.createElement("div",{style:{fontSize:"10px",color:"#777"}},"secties")),
+            React.createElement("div",null,
+              React.createElement("div",{style:{fontSize:"24px",fontWeight:900,color:overall.accuracy>=70?"#6bcb77":"#ffd93d"}},overall.accuracy+"%"),
+              React.createElement("div",{style:{fontSize:"10px",color:"#777"}},"correct"))),
+          pBar(overall.masteryPct,COL,"8px")),
+        SECTIONS.map(sec=>{
+          const st=getSt(sec.id),hasTh=THEORY[sec.id];
+          return React.createElement("div",{key:sec.id,style:{background:cBg,borderRadius:"16px",padding:"16px",border:"1px solid "+(st.mastered?"#6bcb7730":bdr),marginBottom:"10px"}},
+            React.createElement("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"10px"}},
+              React.createElement("div",{style:{display:"flex",alignItems:"center",gap:"8px"}},
+                React.createElement("span",{style:{fontSize:"20px"}},sec.icon),
+                React.createElement("div",null,
+                  React.createElement("div",{style:{fontSize:"14px",fontWeight:700}},sec.title),
+                  React.createElement("div",{style:{fontSize:"11px",color:"#777"}},sec.desc," · ",st.total," vragen",st.total>0?" ("+st.pct+"%)":""))),
+              st.mastered?tag("#6bcb77","✓ Beheerst"):st.total>=8?tag("#ff6b6b",st.pct+"%"):tag("#888","nog niet")),
+            st.total>0&&pBar(st.pct,st.mastered?"#6bcb77":COL,"4px"),
+            st.bestStreak>=3&&React.createElement("span",{style:{display:"inline-block",padding:"2px 8px",borderRadius:"6px",fontSize:"11px",fontWeight:700,background:"#ffd93d20",color:"#ffd93d",marginTop:"6px"}},"🔥 "+st.bestStreak+"x op rij"),
+            React.createElement("div",{style:{display:"flex",gap:"8px",marginTop:"10px"}},
+              hasTh&&React.createElement("button",{style:{flex:1,padding:"10px",borderRadius:"10px",border:"none",background:COL+"20",color:COL,fontSize:"13px",fontWeight:700},onClick:()=>startTheory(sec.id)},st.theoryDone?"📖 Herlezen":"📖 Theorie"),
+              React.createElement("button",{style:{flex:1,padding:"10px",borderRadius:"10px",border:"none",background:"rgba(255,255,255,0.08)",color:"#fff",fontSize:"13px",fontWeight:700},onClick:()=>startPractice(sec.id)},sec.id==="toets"?"📝 Toets starten":"✏️ Oefenen")))
+        }),
+        React.createElement("div",{style:{marginTop:"16px",textAlign:"right"}},
+          React.createElement("button",{style:{padding:"10px 16px",borderRadius:"10px",border:"none",background:"rgba(255,255,255,0.03)",color:"#555",fontSize:"12px",fontWeight:600},onClick:()=>{if(confirm("Reset alle voortgang?")){progress.reset();forceUpdate(n=>n+1)}}},"🔄 Reset voortgang"))
+      ));
+  }
+
+  // ===== THEORY =====
+  if(mode==="theory"){
+    const steps=THEORY[activeSec];
+    const sec=SECTIONS.find(s=>s.id===activeSec);
+    const cs=steps[step];
+    const isLast=step===steps.length-1;
+    const renderText=(text)=>text.split("\n").map((line,i)=>{
+      const parts=line.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+      return React.createElement("div",{key:i,style:{marginBottom:line===""?"8px":"4px"}},
+        parts.map((p,j)=>{
+          if(p.startsWith("**")&&p.endsWith("**"))return React.createElement("strong",{key:j,style:{color:"#fff"}},p.slice(2,-2));
+          if(p.startsWith("*")&&p.endsWith("*"))return React.createElement("em",{key:j,style:{color:COL}},p.slice(1,-1));
+          return React.createElement("span",{key:j},p);
+        }));
+    });
+
+    return React.createElement("div",{style:{minHeight:"100vh"}},
+      React.createElement("div",{style:{background:"rgba(0,0,0,0.3)",backdropFilter:"blur(12px)",borderBottom:"1px solid "+bdr,padding:"14px 20px",display:"flex",justifyContent:"space-between",alignItems:"center",position:"sticky",top:0,zIndex:50}},
+        React.createElement("button",{style:{background:"none",border:"none",color:"#666",fontSize:"16px"},onClick:()=>setMode("home")},"✕"),
+        React.createElement("div",{style:{fontSize:"14px",fontWeight:700,color:COL}},sec.icon+" "+sec.title),
+        React.createElement("div",{style:{fontSize:"12px",color:"#666"}},(step+1)+"/"+steps.length)),
+      React.createElement("div",{style:{maxWidth:"640px",margin:"0 auto",padding:"20px 14px 60px"}},
+        pBar(((step+1)/steps.length)*100,COL,"4px"),
+        React.createElement("div",{key:step,className:"fade-in",style:{marginTop:"20px"}},
+          cs.type==="explain"&&React.createElement("div",{style:{background:cBg,borderRadius:"16px",padding:"20px",border:"1px solid "+bdr}},
+            React.createElement("div",{style:{fontSize:"12px",color:COL,fontWeight:700,marginBottom:"6px"}},"📖 THEORIE"),
+            React.createElement("div",{style:{fontSize:"18px",fontWeight:800,marginBottom:"12px"}},cs.title),
+            React.createElement("div",{style:{fontSize:"14px",lineHeight:1.8,color:"#ccc"}},renderText(cs.text))),
+          cs.type==="check"&&React.createElement(ThCheck,{step:cs,secId:activeSec}),
+          React.createElement("div",{style:{display:"flex",gap:"8px",marginTop:"20px"}},
+            step>0&&React.createElement("button",{style:{flex:1,padding:"12px",borderRadius:"12px",border:"none",background:"rgba(255,255,255,0.06)",color:"#999",fontSize:"14px",fontWeight:700},onClick:()=>setStep(step-1)},"← Vorige"),
+            React.createElement("button",{style:{flex:2,padding:"12px",borderRadius:"12px",border:"none",background:COL,color:"#fff",fontSize:"14px",fontWeight:800},onClick:()=>{
+              if(isLast){progress.markTheoryDone(activeSec);forceUpdate(n=>n+1);setMode("home")}else setStep(step+1)
+            }},isLast?"✅ Theorie afgerond!":"Volgende →"))
+        )));
+  }
+
+  // ===== PRACTICE =====
+  if(mode==="practice"){
+    const q=questions[qIdx];
+    const sec=activeSec?SECTIONS.find(s=>s.id===activeSec):null;
+    return React.createElement("div",{style:{minHeight:"100vh"}},
+      React.createElement("div",{style:{background:"rgba(0,0,0,0.3)",backdropFilter:"blur(12px)",borderBottom:"1px solid "+bdr,padding:"14px 20px",display:"flex",justifyContent:"space-between",alignItems:"center",position:"sticky",top:0,zIndex:50}},
+        React.createElement("button",{style:{background:"none",border:"none",color:"#666",fontSize:"16px"},onClick:()=>setMode("home")},"✕"),
+        React.createElement("div",{style:{fontSize:"14px",fontWeight:700,color:COL}},sec?sec.icon+" "+sec.title:"\u{1F1EB}\u{1F1F7} Frans"),
+        React.createElement("div",{style:{fontSize:"12px",color:"#666"}},(qIdx+1)+"/"+questions.length)),
+      React.createElement("div",{style:{maxWidth:"640px",margin:"0 auto",padding:"20px 14px 60px"}},
+        pBar(((qIdx+1)/questions.length)*100,COL,"4px"),
+        React.createElement("div",{style:{display:"flex",justifyContent:"center",gap:"16px",marginTop:"12px",marginBottom:"16px"}},
+          React.createElement("span",{style:{fontSize:"13px",color:"#6bcb77"}},"✓ "+score.correct),
+          React.createElement("span",{style:{fontSize:"13px",color:"#ff6b6b"}},"✕ "+(score.total-score.correct))),
+        React.createElement("div",{key:qIdx,className:"fade-in"},
+          React.createElement(TypeQuestion,{q,answered,onAnswer:handleAnswer,onNext:nextQ,isLast:qIdx+1>=questions.length,col:COL}))));
+  }
+
+  // ===== RESULTS =====
+  if(mode==="results"){
+    const pct=score.total>0?Math.round(score.correct/score.total*100):0;
+    const passed=pct>=70;
+    return React.createElement("div",{style:{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center"}},
+      React.createElement("div",{style:{maxWidth:"400px",padding:"20px",textAlign:"center"}},
+        React.createElement("div",{style:{fontSize:"64px",marginBottom:"16px"}},passed?"🎉":"💪"),
+        React.createElement("div",{style:{fontSize:"24px",fontWeight:900,color:passed?"#6bcb77":"#ffd93d",marginBottom:"8px"}},passed?"Très bien!":"Continue!"),
+        React.createElement("div",{style:{fontSize:"48px",fontWeight:900,color:passed?"#6bcb77":"#ffd93d",marginBottom:"8px"}},pct+"%"),
+        React.createElement("div",{style:{fontSize:"15px",color:"#999",marginBottom:"24px"}},score.correct+" van "+score.total+" correct"),
+        wrongAnswers.length>0&&React.createElement("div",{style:{textAlign:"left",marginBottom:"16px"}},
+          React.createElement("div",{style:{fontSize:"14px",fontWeight:700,color:"#ff6b6b",marginBottom:"8px"}},"❌ Foute antwoorden:"),
+          wrongAnswers.map((w,i)=>React.createElement("div",{key:i,style:{background:"rgba(255,107,107,0.08)",border:"1px solid rgba(255,107,107,0.2)",borderRadius:"10px",padding:"10px 14px",marginBottom:"6px"}},
+            React.createElement("div",{style:{fontSize:"13px",color:"#ccc"}},w.q),
+            React.createElement("div",{style:{fontSize:"12px",color:"#ff6b6b",marginTop:"2px"}},"Jouw antwoord: "+w.chosen),
+            React.createElement("div",{style:{fontSize:"12px",color:"#6bcb77",marginTop:"2px"}},"Goed: "+w.correct)))),
+        React.createElement("div",{style:{display:"flex",gap:"8px"}},
+          React.createElement("button",{style:{flex:1,padding:"12px",borderRadius:"12px",border:"none",background:"rgba(255,255,255,0.06)",color:"#999",fontSize:"14px",fontWeight:700},onClick:()=>setMode("home")},"← Terug"),
+          React.createElement("button",{style:{flex:1,padding:"12px",borderRadius:"12px",border:"none",background:COL,color:"#fff",fontSize:"14px",fontWeight:800},onClick:()=>startPractice(activeSec)},"Opnieuw"))));
+  }
+
+  return null;
+}
+
+// ===== TYPE QUESTION COMPONENT =====
+function TypeQuestion({q, answered, onAnswer, onNext, isLast, col}){
+  const[input,setInput]=useState("");
+  const inputRef=useRef(null);
+
+  useEffect(()=>{setInput("");if(inputRef.current)inputRef.current.focus()},[q]);
+
+  const submit=()=>{if(!input.trim()||answered)return;onAnswer(input)};
+  const handleKey=(e)=>{if(e.key==="Enter")answered?onNext():submit()};
+  const cls=answered?(answered.ok?"correct":"wrong"):"";
+
+  return React.createElement("div",null,
+    React.createElement("div",{style:{background:cBg,borderRadius:"16px",padding:"20px",border:"1px solid "+bdr,marginBottom:"16px"}},
+      React.createElement("div",{style:{fontSize:"16px",fontWeight:700,lineHeight:1.6,whiteSpace:"pre-line",color:"#fff"}},q.q)),
+    React.createElement("input",{
+      ref:inputRef,type:"text",className:cls,value:input,
+      onChange:e=>setInput(e.target.value),
+      onKeyDown:handleKey,
+      placeholder:"Typ je antwoord...",
+      disabled:!!answered,
+      style:{marginBottom:"10px"}}),
+    answered&&React.createElement("div",{style:{borderRadius:"12px",padding:"14px 16px",marginBottom:"12px",background:answered.ok?"rgba(107,203,119,0.12)":"rgba(255,107,107,0.12)",border:"1px solid "+(answered.ok?"rgba(107,203,119,0.3)":"rgba(255,107,107,0.3)")}},
+      React.createElement("div",{style:{fontSize:"14px",fontWeight:700,color:answered.ok?"#6bcb77":"#ff6b6b",marginBottom:answered.ok?0:6}},answered.ok?"✓ Goed!":"✗ Fout"),
+      !answered.ok&&React.createElement("div",{style:{fontSize:"15px",color:"#fff",fontWeight:700}},answered.correct)),
+    !answered
+      ?React.createElement("button",{style:{width:"100%",padding:"14px",borderRadius:"14px",border:"none",background:col,color:"#fff",fontSize:"15px",fontWeight:800},onClick:submit},"Controleer →")
+      :React.createElement("button",{style:{width:"100%",padding:"14px",borderRadius:"14px",border:"none",background:col,color:"#fff",fontSize:"15px",fontWeight:800},onClick:onNext},isLast?"Bekijk resultaat":"Volgende vraag →"));
+}
+
+// ===== THEORY CHECK (type-in) =====
+function ThCheck({step, secId}){
+  const[input,setInput]=useState("");
+  const[result,setResult]=useState(null);
+  const inputRef=useRef(null);
+  useEffect(()=>{if(inputRef.current)inputRef.current.focus()},[]);
+
+  const submit=()=>{
+    if(!input.trim()||result)return;
+    const ok=checkAnswer(input,step.answer);
+    setResult({ok,correct:step.answer});
+    progress.recordAnswer(secId,ok);
+  };
+  const handleKey=(e)=>{if(e.key==="Enter")submit()};
+  const cls=result?(result.ok?"correct":"wrong"):"";
+
+  return React.createElement("div",{style:{background:"rgba(77,150,255,0.08)",borderRadius:"16px",padding:"20px",border:"1px solid rgba(77,150,255,0.2)"}},
+    React.createElement("div",{style:{fontSize:"12px",color:"#4d96ff",fontWeight:700,marginBottom:"6px"}},"❓ CHECK"),
+    React.createElement("div",{style:{fontSize:"16px",fontWeight:700,marginBottom:"14px",whiteSpace:"pre-line"}},step.question),
+    React.createElement("input",{
+      ref:inputRef,type:"text",className:cls,value:input,
+      onChange:e=>setInput(e.target.value),
+      onKeyDown:handleKey,
+      placeholder:"Typ je antwoord...",
+      disabled:!!result,
+      style:{marginBottom:"10px"}}),
+    result&&React.createElement("div",{style:{padding:"10px 14px",borderRadius:10,marginBottom:10,background:result.ok?"rgba(107,203,119,0.1)":"rgba(255,107,107,0.1)",border:"1px solid "+(result.ok?"rgba(107,203,119,0.3)":"rgba(255,107,107,0.3)")}},
+      React.createElement("div",{style:{fontSize:"14px",fontWeight:700,color:result.ok?"#6bcb77":"#ff6b6b"}},result.ok?"✓ Correct!":"✗ Fout — juist antwoord: "+result.correct)),
+    !result&&React.createElement("button",{
+      style:{padding:"10px 16px",borderRadius:10,border:"none",background:"rgba(77,150,255,0.2)",color:"#4d96ff",fontSize:"13px",fontWeight:700},
+      onClick:submit},"Controleer"));
+}
+
+ReactDOM.render(React.createElement(App),document.getElementById("root"));
+</script>
+</body>
+</html>
